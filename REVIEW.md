@@ -92,7 +92,10 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
   input is read: clap's multi-line error with exit 1 from the
   `hookkit-tool-runner` binaries (`CliError::exit`) and `codex-claude-rules`,
   the one-line usage message with exit 1 in `shared-posttool-autofix`, the
-  one-line unsupported-harness message in `session-start-state-agent-hook`,
+  one-line unsupported-harness message that `run_session_start_observer`
+  prints for a library caller's non-built-in harness (the
+  `session-start-state-agent-hook` binary's own argument errors are the
+  `CliError::exit` case),
   and `forbidden-file-guard`'s one-line usage diagnostic, which fails closed
   (exit 2, or the runtime's fail-closed response when `--harness` names a
   harness).
@@ -123,7 +126,8 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
   into `FailurePolicy::FailClosed`, must deny on analysis it cannot complete
   (too large, too deep, unresolved path, unknown cwd), and must answer a
   non-match with the native pass-through or no-op, never an explicit `allow`
-  that would bypass the user's own permission rules.
+  that would skip the harness's permission prompt (see
+  `crates/hookkit-common/REVIEW.md` for what each harness still enforces).
 - Shell commands must be analyzed with `hookkit-shell` / `hookkit-tool-access`,
   never with `split_whitespace`, regexes, or substring checks. Past bypasses:
   `cat .env;echo ok`, `apply_patch` heredocs with `*** Update File:` headers,
@@ -156,7 +160,10 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
   exact pins, and must have a release compatible with Rust 1.85 that the
   committed `Cargo.lock` actually selects. A change to `hookkit-tool-runner`'s
   normal (non-dev, non-build) dependency graph, including a `Cargo.lock`
-  version bump of a crate in it, needs a regenerated `THIRD_PARTY_LICENSES.md`
+  version bump of a third-party (registry or git) crate in it, needs a
+  regenerated `THIRD_PARTY_LICENSES.md` (`about.hbs` lists only packages with
+  a `source`, so workspace `hookkit-*` crates and their version bumps never
+  appear)
   or CI fails; mention it once. A dev-dependency, or an `xtask`,
   `hookkit-conformance`, or example dependency outside that graph, does not
   touch the file.
@@ -202,10 +209,10 @@ skips `REVIEW.md` files inside directories with those names.
   shell-analysis rules, not the fail-closed ones.
 - Example binaries must handle their own command-line argument errors with a
   harness-safe exit status. Clap's default `Cli::parse()` exits 2, which
-  Claude Code and Codex treat as a block: a non-guard example must use
-  `try_parse` and exit 1 (0 for `--help`/`--version`), while a guard example
-  must fail closed (exit 2 with the usage diagnostic as the reason, or a
-  native deny when the harness is known). A new or changed example that calls
+  Claude Code and Codex treat as a block: a non-guard example that uses clap
+  must use `try_parse` and exit 1 (0 for `--help`/`--version`), while a guard
+  example must fail closed (exit 2 with the usage diagnostic as the reason, or
+  a native deny when the harness is known). A new or changed example that calls
   `Cli::parse()`, or a guard that exits 1 on a bad flag (letting every call
   through on a typo such as `--confg`), is Important.
 - `README.md`'s "Run The Examples With Fixtures" commands and "Example Behavior
@@ -234,19 +241,21 @@ skips `REVIEW.md` files inside directories with those names.
     `hookkit-tool-runner`'s dependency graph).
   An unpublished crate needs `publish = false` and stays out of the package
   loops, like `hookkit-conformance`.
-- Version pins. `cargo xtask template-catalog check` cross-checks the numeric
-  Copier, Rust, and Pkl pins between
-  `templates/hook-project/catalog/compatibility.yml`, `copier.yml`,
-  `Cargo.toml`, CI, `scripts/release-check.sh`, and the `copier==` pin in
-  `templates/hook-project/tests/run.sh`, so do not report a numeric mismatch
-  among those unless the check itself is changed. The check reads only
-  numeric versions after fixed prefixes and needs just one
+- Version pins. `cargo xtask template-catalog check` compares the numeric
+  Copier, Rust, and Pkl pins in `copier.yml`, `Cargo.toml`, CI, and the
+  `copier==` pin in `templates/hook-project/tests/run.sh` (and a `cargo +`
+  literal in `scripts/release-check.sh`, should one appear) against
+  `templates/hook-project/catalog/compatibility.yml`, so do not report a
+  numeric mismatch among those unless the check itself is changed. The check
+  reads only numeric versions after fixed prefixes and needs just one
   `dtolnay/rust-toolchain@` pin anywhere in `ci.yml`, so still report a CI job
-  or `scripts/release-check.sh` that moves its Rust 1.85.0 toolchain to a
-  non-numeric ref (such as `stable` or a variable), or a Rust or Pkl version
-  hard-coded outside those prefixes instead of read from the catalog. Nothing
-  checks the `cargo-about` pin (CI versus `scripts/regen-licenses.sh`), the
-  `uv` pin in CI, or version literals in `README.md`, `RELEASE.md`, and
+  that moves its Rust 1.85.0 toolchain to a non-numeric ref (such as `stable`,
+  or a variable not read from the catalog), a `scripts/release-check.sh` that
+  stops reading `rust_msrv` from the catalog (its `cargo "+$rust_msrv"` has no
+  literal the check can match), or a Rust or Pkl version hard-coded outside
+  those prefixes instead of read from the catalog. Nothing checks the
+  `cargo-about` pin (CI versus `scripts/regen-licenses.sh`), the `uv` pin in
+  CI, or version literals in `README.md`, `RELEASE.md`, and
   `templates/hook-project/tests/README.md`; report a mismatch there.
 
 ## CI workflows

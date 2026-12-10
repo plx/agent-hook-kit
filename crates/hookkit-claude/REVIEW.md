@@ -38,14 +38,17 @@ native crates are in `crates/REVIEW.md`; this file adds Claude Code specifics.
   a JSON block decision on stdout (`into_blocking_error`), not bare
   `blocking_error`, and rustdoc must not claim bare exit 2 always blocks
   there.
-- **Universal fields.** For each event, every universal top-level field
-  (`continue`, `stopReason`, `systemMessage`, `terminalSequence`,
-  `suppressOutput`) is either an active `universal_builders!` entry or a
-  `#[deprecated]` `discarded_builders!` entry; `continue` also has
-  event-specific variants. A builder for a field the snapshot says Claude Code
-  discards on that event must go through `discarded_builders!`. On a refresh,
-  move fields between the two lists rather than adding ad-hoc `with_*`
-  methods.
+- **Universal fields.** Where an event uses the builder macros, each
+  universal top-level field (`continue`, `stopReason`, `systemMessage`,
+  `terminalSequence`, `suppressOutput`) is an active `universal_builders!`
+  entry or a `#[deprecated]` `discarded_builders!` entry; `continue` and
+  `terminalSequence` also have event-specific variants. Several events
+  hand-write theirs instead (`SessionStart` and `PostToolUse` in
+  `src/protocol.rs`, the model-switch events, `PreSkillShellCommand`, and the
+  `system_message_constructor!` events); `WorktreeCreate` has none. Either
+  way, a builder for a field the snapshot says Claude Code discards on that
+  event must be `#[deprecated]`. On a refresh, move fields between the lists
+  rather than adding ad-hoc `with_*` methods.
 - **`PermissionRequest` ignores exit 2.** A deny must be a JSON
   `behavior: "deny"` decision, which Claude Code applies on every exit code;
   this is why the deprecated `blocking_error` also prints a deny.

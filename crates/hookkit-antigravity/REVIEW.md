@@ -32,8 +32,9 @@ Antigravity specifics.
   rejected. `Stop` rejects an empty decision and near-misses of `continue`
   such as `"Continue"`.
 - **Identification.** Every event except `Stop` is shape-ambiguous, and
-  `SessionStart` overlaps all five others, so those five need an explicit
-  hint; `Stop` alone resolves by sound shape. Antigravity has no
+  `SessionStart` overlaps all five others, `Stop` included. The five
+  shape-ambiguous events need an explicit hint; `Stop` alone still resolves
+  by sound shape despite that overlap. Antigravity has no
   discriminator: the release-note `hookEventName` is kept verbatim but must
   never select or contradict an event.
 

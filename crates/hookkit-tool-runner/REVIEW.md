@@ -23,8 +23,10 @@ its behavior.
   `E2BIG`), and chunks for one workspace run serially when the tool writes
   beyond its targets.
 - **Stdout and exit codes.** The CLI never exits 2 (Antigravity gives it no
-  special meaning), because each of Claude Code and Codex reads exit 2 as a
-  block; usage errors exit 1. In the immediate runner on Claude Code and
+  special meaning), because Claude Code and Codex give exit 2 event-specific meaning (it blocks
+  a Stop and continues the turn, feeds stderr to the agent after
+  `PostToolUse`, and is a plain failure on `SessionStart`); usage errors exit
+  1. In the immediate runner on Claude Code and
   Codex, user text goes to `systemMessage` (capped), agent text to
   `additionalContext`, a block is an exit-0 `decision: "block"` with a
   non-blank reason, and a run failure is an exit-0 `systemMessage`, because
@@ -73,7 +75,9 @@ its behavior.
   and files whose only tool is unavailable. Retry files (manual or
   operational) must be excluded. Without a baseline the mtime and Git-dirty
   fallbacks rediscover unchanged files at every Stop and repeat the same
-  notice; a baseline on a retry file suppresses work that is still pending.
+  notice. Retry files are requeued as direct retry evidence, which baselines
+  never suppress, so a baseline on one would not drop the retry, but it would
+  hide the still-unfixed file from the mtime and Git-dirty fallbacks.
 - A call that wrote no file returns before any Pkl is evaluated.
 - A cached file digest is reused only when the file's timestamps are more
   than two seconds before the digest was computed (not before now) and its

@@ -47,10 +47,10 @@ change a content manifest or fail `verify-vendor`.
 ## Always check
 
 - **Hand-authored snapshot files.** Not every snapshot file is generator
-  output. Every Antigravity snapshot file (there is no Antigravity
-  generator), Codex `events/pre-tool-use`, Claude Code
-  `events/worktree-create`, and every `snapshot.yaml` and `sources.yaml` are
-  written by hand. CI's generator-reproduction gate does not cover them, so
+  output. Every Antigravity snapshot file except its `MANIFEST.sha256` (which
+  `contracts freeze` writes; there is no Antigravity generator), Codex
+  `events/pre-tool-use`, Claude Code `events/worktree-create`, and every
+  `snapshot.yaml` and `sources.yaml` are written by hand. CI's generator-reproduction gate does not cover them, so
   review them line by line against the cited evidence; the root rule to skip
   generated snapshot files does not apply to them.
 - **Empty `event_profiles` are claims.** In a command-environment supplement,

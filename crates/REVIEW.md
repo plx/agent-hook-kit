@@ -40,7 +40,8 @@ Report as Important any new dependency edge that breaks this graph:
   `## Unreleased`; breaking changes go in the per-crate BREAKING list. Report
   a missing entry once per pull request.
 - Public error and identity enums are `#[non_exhaustive]` (session-state's
-  two-arm `EntityOperationError` is deliberately exhaustive); a new public enum
+  two-arm `EntityOperationError` and `SessionIdentity` are deliberately
+  exhaustive); a new public enum
   that a downstream crate might match on should be too. Wildcard `_ =>` arms
   over these enums inside the workspace are expected, not a smell.
 - `Debug` and `Display` must not leak environment variable values or raw
@@ -104,13 +105,16 @@ Rules shared by `hookkit-claude`, `hookkit-codex`, and `hookkit-antigravity`:
   `model` as `InvalidJson`. The rustdoc on `HookkitError::InvalidForHint` in
   core predates this convention; reconcile it rather than follow it.
 - **Outputs the harness would ignore are never emitted.** Empty exit-2
-  stderr (blank after trimming on Codex) and Codex blank block reasons are
+  stderr (blank after trimming on Codex; allowed on Claude Code only beside a
+  JSON blocking decision) and Codex blank block reasons are
   `InvalidProcessEmission`, and plain text the harness would parse as JSON is
   re-routed to structured `additionalContext` (Claude Code `PreCompact`, which
   has no such field, rejects it). Prefer rejecting where a builder already
   returns `Result` (Claude Code `into_blocking_error`/`into_feedback_error`),
   while the handler can still choose another response. Constructors that
-  return `Self` (Codex `block`/`deny`/`blocking_error`, Claude Code
+  return `Self` (Codex `block`, `PreToolUseOutput::deny`, `deny_stderr`, and
+  `blocking_error`, but not `PermissionRequestOutput::deny`, whose blank
+  message is a valid denial; Claude Code
   `blocking_error`) and Antigravity's `Stop` decision are checked in `emit`,
   which under the default policy exits 1 and drops the block, so their
   rustdoc must say the check happens during emission.

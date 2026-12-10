@@ -24,8 +24,10 @@ deliberately does not share code with `hookkit-claude`.
   `continue: false` is omitted so the context survives.
 - **A blank `PermissionRequestOutput::deny` message is still a valid
   denial**: Codex substitutes its own text. Do not apply the blank-reason
-  rejection to it; that would turn a working deny into exit 1, which Codex
-  treats as a non-blocking failure, so the guard would fail open. Exit-2
+  rejection to it; that would turn a working deny into an emission error,
+  which under the default policy exits 1 (a non-blocking failure in Codex, so
+  the guard fails open) and under `FailClosed` still denies, but with an
+  exit-2 HookKit diagnostic in place of the hook's own message. Exit-2
   `blocking_error` still needs non-blank stderr.
 - **`PreToolUse` decisions.** A JSON deny is `permissionDecision: "deny"`
   inside `hookSpecificOutput`; Codex has no top-level `decision: "deny"`. The

@@ -107,7 +107,7 @@ rustdoc (`ClaimSet::try_claim`, `RunBundle`), or in code comments
 The crate README (layout tree, "Locks", "Durability", "Boundaries", and
 "Batched formatter/linter mechanics"), `CHANGELOG.md` (BREAKING for layout or
 API changes), and the Copier template files under
-`templates/hook-project/template/` that use this API (chiefly
+`templates/hook-project/template/{{ crate_path }}/` that use this API (chiefly
 `src/scaffold/{% if state_capabilities %}state.rs{% endif %}.jinja`, plus
 `src/scaffold/dispatch.rs.jinja`, `src/hooks/state_types/`, the conditional
 `runners.rs`, and the `claim_once_protocol.rs` test).

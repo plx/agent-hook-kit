@@ -41,7 +41,8 @@ for must become a gap, never a silent omission.
 - **Shell patches.** The patch is `apply_patch`'s single literal argument
   when it has one (outside a Codex-intercepted script, where Codex reads the
   here-document), otherwise its last standard-input redirection or, when it
-  has none and does not read a pipe, the innermost enclosing statement's.
+  has none and does not read a pipe, the last one of the innermost enclosing
+  statement that redirects standard input.
   Only a here-document in that position is parsed: an earlier decoy
   here-document never is, and a later `< file`, `<>`, or `<&-`, a pipe, a
   here-string, or a dynamic or extra argument must record
@@ -52,7 +53,8 @@ for must become a gap, never a silent omission.
   headers are still recovered. `CDPATH`, `cdable_vars`, or a `cd` that may be
   skipped must produce a working-directory gap.
 - **Patch grammar.** Headers follow Codex's grammar: they are recognized on
-  trimmed lines outside update hunks, and hunk lines are never headers.
+  trimmed lines, except inside an update hunk, where a header must start the
+  line and every ` `/`+`/`-` line is content.
   Unified diffs honor `@@` line counts, so `-- `/`++ ` content lines are not
   headers. `*** Environment ID:` leaves paths unresolved with
   `UnknownExecutionEnvironment`.

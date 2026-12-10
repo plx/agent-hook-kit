@@ -31,8 +31,10 @@ generated project.
   Codex. `xtask` has a test for this; do not weaken it. An Antigravity
   `PreToolUse` starter answers "no objection" with `ask`, never `allow`
   (builds that predate its redefinition auto-approve on it) or
-  `auto_approve`; the `xtask` test excludes Antigravity, so nothing else
-  guards this.
+  `auto_approve`. The `xtask` test excludes Antigravity, so the Antigravity
+  starter check in `assert_render` in `tests/run.py` (which requires
+  `PreToolUseOutput::ask()` and rejects `allow` and `auto_approve`) is what
+  guards this; do not weaken it either.
 - **Breaking user-owned seams.** Paths in `_skip_if_exists`
   (`src/hooks/{pre_tool,native,aligned,state_types}/*.rs`,
   `session_bootstrap.rs`, `config/**`) belong to the user after the first

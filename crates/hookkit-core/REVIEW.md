@@ -73,8 +73,11 @@ being public; `DISABLED_DIAGNOSTICS` discarding records; the `expect` in
 
 The identity-types list in `README.md` ("Exact, Selected, and Aligned
 Execution") and `CHANGELOG.md` BREAKING entries. The rustdoc on
-`NativeContext::workspace_roots` and `RuntimeContext::workspace_roots`
-describes what each harness adapter stores (`cwd` on Claude Code and Codex
+`NativeContext::workspace_roots` (and the shorter summary on
+`RuntimeContext::workspace_roots`, whose "For Claude Code and Codex this is
+the event's current `cwd`" currently omits the empty Codex tool-event case
+and should be corrected; keep both in step) describes what each harness
+adapter stores (`cwd` on Claude Code and Codex
 turn-scoped events, nothing on Codex `PreToolUse`/`PermissionRequest`/
 `PostToolUse`, `workspacePaths` on Antigravity); a change to a native crate's
 context must update it and the matching `README.md` paragraph together.

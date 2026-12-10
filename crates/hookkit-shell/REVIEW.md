@@ -47,8 +47,10 @@ common benign command.
   `SYSTEM_BIN_DIRECTORIES`). Widening this to any basename would let a
   workspace script (`./cat`, `scripts/rm`) inherit a builtin's semantics,
   including file-free `echo`/`test`, instead of an unknown-command gap. Ask
-  for a negative test when this logic changes; only a positive one
-  (`/usr/bin/cat .env`) exists.
+  for a file-access negative test when this logic changes: file-access
+  inference tests only the positive `/usr/bin/cat .env`, and the one negative
+  case (`./cat .env` staying `InspectionSummary::Unknown`) is
+  `executable_names_match_file_access_normalization` in `summary.rs`.
 - **Follow Bash, not the tree-sitter grammar.** Where the grammar's tree shape
   differs from what Bash executes, the analysis must follow Bash (the README
   lists the known cases). A form that cannot be modeled exactly must become

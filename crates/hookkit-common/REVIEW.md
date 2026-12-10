@@ -14,7 +14,9 @@ complete native value (ADR 0006); there is no common envelope.
   has one: on Claude Code it skips the permission prompt (deny and ask rules,
   and actions no permission mode auto-approves, still apply); on Antigravity
   it emits `{"decision":"auto_approve"}`, which still honors explicit user
-  rules; on Codex it lowers to empty stdout. `PermissionRequestOutput::no_op`,
+  rules; on Codex `PreToolUseOutput::allow` lowers to empty stdout, whereas
+  `PermissionRequestOutput::allow` (a Claude Code and Codex pair family)
+  emits a native `decision.behavior: "allow"` approval on both harnesses. `PermissionRequestOutput::no_op`,
   not `allow`, is the neutral permission answer. Report any helper, example,
   or starter that uses `PreToolUseOutput::allow` or
   `PermissionRequestOutput::allow` where a pass-through was meant.
@@ -42,8 +44,9 @@ complete native value (ADR 0006); there is no common envelope.
   it stays at the original checkout after the agent enters a Git worktree; on
   Codex tool events it is the command directory, which can be a subdirectory
   of the project or outside it. Hooks that act on edited files (formatters,
-  builds) must locate the checkout from the edited path or `cwd()`, not run in
-  `project_roots()`; `examples/shared-posttool-autofix` has a regression test
+  builds) must locate the checkout from the edited path, then `cwd()`, and
+  use `project_roots()` only as a last resort;
+  `examples/shared-posttool-autofix` has a regression test
   for this.
 - Helpers that claim a notice is delivered must match the harness: for
   example Claude discards some notices (`PostCompact` `with_system_notice` is
