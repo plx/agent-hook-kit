@@ -1,9 +1,10 @@
 # Review instructions
 
-These instructions apply to every pull request. Subdirectories (each crate,
-`contracts/`, `xtask/`, `templates/hook-project/`, `planning/`) add their own
-`REVIEW.md` on top of this one. General project context lives in `AGENTS.md`
-and `README.md`; this file only changes what a review flags and how severely.
+These instructions apply to every pull request. `crates/`, each crate under
+it, `contracts/`, `xtask/`, `templates/hook-project/`, `scripts/`, and
+`planning/` add their own `REVIEW.md` on top of this one. General project
+context lives in `AGENTS.md` and `README.md`; this file only changes what a
+review flags and how severely.
 
 HookKit's product is the exact bytes, stderr line, and exit status a hook
 process hands to Claude Code, Codex, or Antigravity. A defect that changes
@@ -68,9 +69,11 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
   freshness. Still report a CI workflow change that would stop enforcing one of
   these.
 - Line-by-line content of generated files: `THIRD_PARTY_LICENSES.md`,
-  `contracts/status/support.md`, the implementation registry under
-  `contracts/status/implementation/`, `MANIFEST.sha256` files, `Cargo.lock`,
-  and Rust files emitted by `cargo xtask` generators. Review the generator or
+  `contracts/status/support.md`, `contracts/status/implementation/registry.json`,
+  `MANIFEST.sha256` files, `Cargo.lock`, snapshot files written by
+  `generate-claude-contracts`/`generate-codex-contracts`, files marked
+  `@generated` under `templates/hook-project/`, and
+  `planning/builtin-deferred-workflow-audit.md`. Review the generator or its
   input instead, and report a generated file that was hand-edited.
 - Frozen contract snapshots and supplements that are not modified by the pull
   request, superseded snapshots kept for provenance, and historical evidence
@@ -191,16 +194,49 @@ skips `REVIEW.md` files inside directories with those names.
 
 ## Workspace-wide bookkeeping
 
-- Adding, renaming, or removing a workspace crate touches several lists that do
-  not reference each other: `Cargo.toml` `members` and
-  `[workspace.dependencies]`, the MSRV `-p` list and the package-verification
-  loop in `.github/workflows/ci.yml`, the publish order in `RELEASE.md`,
-  `scripts/release-check.sh`, the Layout section of `AGENTS.md`, and the
-  Workspace Layout in `README.md`. Flag any list left behind.
-- Version pins that must move together: the Pkl version in
-  `templates/hook-project/catalog/compatibility.yml` (CI reads it from there),
-  `cargo-about` in `.github/workflows/ci.yml` and `scripts/regen-licenses.sh`,
-  and the Copier version in the template catalog and `RELEASE.md`.
-- `scripts/check-upstream-contract-drift.sh` must keep its exit-code contract
-  (0 no drift, 1 drift or vendored mismatch, 2 discovery failure) and must
-  never modify the checkout.
+- Adding, renaming, or removing a published crate touches lists that do not
+  reference each other. Flag any left behind:
+  - `Cargo.toml` `members` and `[workspace.dependencies]`;
+  - the MSRV `-p` list and the `cargo package --list` loop in
+    `.github/workflows/ci.yml`;
+  - the `-p` list and package loop in `scripts/release-check.sh`;
+  - the publish order and crate count in `RELEASE.md`;
+  - `templates/hook-project/questions/dependency.yml`, the template's
+    dependency macros, and the expected dependencies in
+    `templates/hook-project/tests/run.py`, if generated projects use the crate;
+  - the crate lists in `README.md` and the Layout section of `AGENTS.md`;
+  - license attribution (`scripts/regen-licenses.sh` covers only
+    `hookkit-tool-runner`'s dependency graph).
+  An unpublished crate needs `publish = false` and stays out of the package
+  loops, like `hookkit-conformance`.
+- Version pins. `cargo xtask template-catalog check` cross-checks the Copier,
+  Rust, and Pkl pins between `templates/hook-project/catalog/compatibility.yml`,
+  `copier.yml`, `Cargo.toml`, CI, and `scripts/release-check.sh`, so do not
+  report those unless the check itself is changed. Nothing checks the
+  `cargo-about` pin (CI versus `scripts/regen-licenses.sh`), the `uv` pin in
+  CI, or version literals in `README.md`, `RELEASE.md`, and
+  `templates/hook-project/tests/README.md`; report a mismatch there.
+
+## CI workflows
+
+`.github/workflows/` cannot be reviewed by CI itself, so a pull request that
+edits it needs a careful read. Report as Important a change that removes or
+weakens any of these: `HOOKKIT_REQUIRE_PKL=1` on the test step, reading the
+Pkl version from the template catalog, the `git status` gate after the
+contract generators, the `THIRD_PARTY_LICENSES.md` diff gate, `fetch-depth: 0`
+on the template job (the pinned-revision reachability check needs it),
+`--locked` on the MSRV check, `RUSTDOCFLAGS=-D warnings`, `shell: bash` on the
+drift step (pipefail through `tee`), or `permissions: contents: read` on the
+drift workflow. Do not report actions pinned by tag rather than SHA, or the
+CI workflow having no top-level `permissions` block; both are existing
+conventions.
+
+## Where REVIEW.md files may go
+
+Code Review skips a `REVIEW.md` inside directories named `tests`, `fixtures`,
+`golden`, `snapshots`, `examples`, `vendor`, `generated`, and similar, so
+rules for those live in the nearest parent's file. Also report a new
+`REVIEW.md` added inside a contract snapshot, supplement, or vendor directory
+(it changes a frozen manifest or fails `verify-vendor`) or under
+`templates/hook-project/template/` (Copier would render it into every
+generated project).
