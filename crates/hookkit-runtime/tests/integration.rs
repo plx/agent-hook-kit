@@ -22,9 +22,11 @@ fn workspace_root() -> String {
 ///
 /// Example and runner binaries belong to other packages, so
 /// `CARGO_BIN_EXE_<name>` is unavailable. Instead, the profile directory is
-/// derived from this test executable (`<target>/[<triple>/]<profile>/deps/`),
-/// which honors `CARGO_TARGET_DIR`, `--target-dir`, `--release`/`--profile`,
-/// and `--target` without guessing at `./target/debug`.
+/// derived from this test executable, which honors `CARGO_TARGET_DIR`,
+/// `--target-dir`, `--release`/`--profile`, and `--target` without guessing
+/// at `./target/debug`. Cargo has used two layouts for test executables:
+/// `<target>/[<triple>/]<profile>/deps/<test>`, and since Rust 1.100
+/// `<target>/[<triple>/]<profile>/build/<package>/<hash>/out/<test>`.
 struct BuildLayout {
     target_dir: PathBuf,
     profile_dir: PathBuf,
@@ -36,16 +38,14 @@ fn build_layout() -> &'static BuildLayout {
     static LAYOUT: OnceLock<BuildLayout> = OnceLock::new();
     LAYOUT.get_or_init(|| {
         let executable = std::env::current_exe().expect("test executable path");
-        let deps = executable.parent().expect("test executable directory");
-        assert_eq!(
-            deps.file_name().and_then(|name| name.to_str()),
-            Some("deps"),
-            "integration test executable {} is not in a cargo deps directory",
-            executable.display()
-        );
-        let profile_dir = deps
-            .parent()
-            .expect("cargo profile directory")
+        let profile_dir = profile_directory(&executable)
+            .unwrap_or_else(|| {
+                panic!(
+                    "integration test executable {} is in neither a cargo `<profile>/deps` \
+                     nor a `<profile>/build/<package>/<hash>/out` directory",
+                    executable.display()
+                )
+            })
             .to_path_buf();
         let directory_name = profile_dir
             .file_name()
@@ -82,6 +82,60 @@ fn build_layout() -> &'static BuildLayout {
             target_triple,
         }
     })
+}
+
+/// The cargo profile directory that holds `executable`, in either test
+/// executable layout described on [`BuildLayout`].
+fn profile_directory(executable: &Path) -> Option<&Path> {
+    let name = |path: &Path| path.file_name().and_then(|name| name.to_str());
+    let directory = executable.parent()?;
+    match name(directory)? {
+        "deps" => directory.parent(),
+        "out" => {
+            // out -> <hash> -> <package> -> build -> <profile>
+            let build = directory.parent()?.parent()?.parent()?;
+            (name(build)? == "build").then_some(())?;
+            build.parent()
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn profile_directory_reads_both_cargo_test_layouts() {
+    let target = Path::new("/work/target");
+    for (executable, profile) in [
+        ("debug/deps/integration-0123", "debug"),
+        (
+            "x86_64-unknown-linux-gnu/release/deps/integration-0123",
+            "x86_64-unknown-linux-gnu/release",
+        ),
+        (
+            "debug/build/hookkit-runtime/3c72/out/integration-3c72",
+            "debug",
+        ),
+        (
+            "aarch64-apple-darwin/ci/build/hookkit-runtime/3c72/out/integration-3c72",
+            "aarch64-apple-darwin/ci",
+        ),
+    ] {
+        assert_eq!(
+            profile_directory(&target.join(executable)),
+            Some(target.join(profile).as_path()),
+            "{executable}"
+        );
+    }
+    for executable in [
+        "debug/integration-0123",
+        "debug/build/hookkit-runtime/out/integration-3c72",
+        "debug/other/hookkit-runtime/3c72/out/integration-3c72",
+    ] {
+        assert_eq!(
+            profile_directory(&target.join(executable)),
+            None,
+            "{executable}"
+        );
+    }
 }
 
 /// Path of a workspace binary that [`ensure_built`] builds into the same
