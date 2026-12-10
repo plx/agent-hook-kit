@@ -31,26 +31,44 @@ for must become a gap, never a silent omission.
 - Resolving a relative glob or path whose base is not observable (for example
   after a directory change) against the workspace roots. It must stay
   unresolved. This was a real past bug.
+- Reading a patch from the wrong payload key. Codex `apply_patch` reads its
+  patch text from `/command` (precedence `command`, then `patch`, then
+  `input`); reading the wrong key once produced only a "no patch payload" gap
+  and let guards allow forbidden edits.
 
 ## Always check
 
-- **Shell patches.** Only the final stdin here-document of an
-  `apply_patch` invocation is the patch; an earlier decoy here-document must
-  not be parsed as the patch. Codex intercepts only the exact forms
-  `apply_patch <<EOF` and `cd d && apply_patch <<EOF`; every other script
-  expands the body in Bash, so a dynamic-here-document gap must be recorded.
-  `CDPATH`, `cdable_vars`, or a `cd` that may be skipped must produce a
-  working-directory gap.
+- **Shell patches.** The patch is `apply_patch`'s single literal argument
+  when it has one (outside a Codex-intercepted script, where Codex reads the
+  here-document), otherwise its last standard-input redirection or, when it
+  has none and does not read a pipe, the innermost enclosing statement's.
+  Only a here-document in that position is parsed: an earlier decoy
+  here-document never is, and a later `< file`, `<>`, or `<&-`, a pipe, a
+  here-string, or a dynamic or extra argument must record
+  `MissingShellPatchHereDocument`. Codex intercepts only the exact forms
+  `apply_patch <<EOF` and `cd d && apply_patch <<EOF`; every other script runs
+  in Bash, which expands an unquoted body, so when the body is not literal a
+  `DynamicShellPatchHereDocument` gap must be recorded even though literal
+  headers are still recovered. `CDPATH`, `cdable_vars`, or a `cd` that may be
+  skipped must produce a working-directory gap.
+- **Patch grammar.** Headers follow Codex's grammar: they are recognized on
+  trimmed lines outside update hunks, and hunk lines are never headers.
+  Unified diffs honor `@@` line counts, so `-- `/`++ ` content lines are not
+  headers. `*** Environment ID:` leaves paths unresolved with
+  `UnknownExecutionEnvironment`.
 - **Claude `PostToolUse` with a string `tool_response`.** Direct candidates
   are downgraded to conditional; do not undo this.
 - **Resolver traversal.** Ignored directory names prune traversal only, never
   exact targets. `DoNotFollow` applies to a symlinked scope root, while a
   glob's literal prefix is followed as a shell would. `RetainNonexistent` is
   for pre-tool checks, where the file does not exist yet.
-- **Short-circuiting.** A caller with nothing to match should not pay for a
-  full budgeted walk; new resolution paths should keep `TARGET_RESOLUTION_BUDGET`
-  style bounds and not walk the workspace for directory-scoped commands
-  (`rg needle`) when the result cannot matter.
+- **Bounded resolution.** Every resolution path must stay within
+  `TargetResolutionOptions::max_entries` (default 100,000; the examples pass
+  their own `TARGET_RESOLUTION_BUDGET`), and on exhaustion set
+  `budget_exhausted` and record the current and every later target as
+  unresolved. A directory-scoped target (the working directory of
+  `rg needle`, a repository-wide `Grep`) is walked up to that budget by
+  design, so a consumer can match every descendant.
 - **Dependency direction.** This crate must not depend on
   `hookkit-session-state`.
 - **Certainty and base labels.** Mislabeling a path's base (for example
@@ -59,9 +77,12 @@ for must become a gap, never a silent omission.
 
 ## Tests that must accompany a change
 
-- `tests/harness_tools.rs` loads payloads from the contract catalog's
-  `fixtures.yaml` files. New tool support should be exercised through those
-  real payload shapes, not invented JSON.
+- `tests/harness_tools.rs` builds payloads with the documented envelope
+  helpers (`claude_pre`, `codex_pre`, `antigravity_pre`) and, where a
+  selected snapshot has one, loads the real fixture from its `fixtures.yaml`
+  through `contract_fixture`. New tool support should use the documented
+  argument shape (and the catalog fixture when one exists), not invented
+  field names.
 - `tests/analyzer.rs` and `tests/resolver.rs` use real temporary directories;
   resolver changes need a case for budget exhaustion and for symlinked roots
   when they touch those paths.

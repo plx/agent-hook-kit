@@ -10,10 +10,14 @@ complete native value (ADR 0006); there is no common envelope.
 
 - **Auto-approval.** `pass_through` is the neutral answer and is never
   `allow`: it emits Claude `{}`, Codex empty stdout, and Antigravity
-  `{"decision":"ask"}`. `allow` is an explicit auto-approval that bypasses the
-  user's permission rules. `PermissionRequestOutput::no_op`, not `allow`, is
-  the neutral permission answer. Report any helper, example, or starter that
-  uses `allow` where a pass-through was meant.
+  `{"decision":"ask"}`. `allow` is an explicit auto-approval where the harness
+  has one: on Claude Code it skips the permission prompt (deny and ask rules,
+  and actions no permission mode auto-approves, still apply); on Antigravity
+  it emits `{"decision":"auto_approve"}`, which still honors explicit user
+  rules; on Codex it lowers to empty stdout. `PermissionRequestOutput::no_op`,
+  not `allow`, is the neutral permission answer. Report any helper, example,
+  or starter that uses `PreToolUseOutput::allow` or
+  `PermissionRequestOutput::allow` where a pass-through was meant.
 - **Blank reasons.** Every deny and block helper must route its reason
   through `require_reason` on every harness arm. A blank reason is ignored by
   Codex and turns a block into a pass.
@@ -30,10 +34,17 @@ complete native value (ADR 0006); there is no common envelope.
 ## Always check
 
 - `workspace_roots` and `project_roots` keep their documented meanings:
-  Claude's `cwd` moves with `cd` while `CLAUDE_PROJECT_DIR` is stable; Codex
+  Claude's `cwd` moves with `cd` while `CLAUDE_PROJECT_DIR` does not; Codex
   tool events have no workspace roots because their `cwd` is the command's
   directory; Antigravity's `workspacePaths` may be empty. Docs that overstate
   what is known about roots were a past problem.
+- `project_roots()` is not where the agent's edited files are. On Claude Code
+  it stays at the original checkout after the agent enters a Git worktree; on
+  Codex tool events it is the command directory, which can be a subdirectory
+  of the project or outside it. Hooks that act on edited files (formatters,
+  builds) must locate the checkout from the edited path or `cwd()`, not run in
+  `project_roots()`; `examples/shared-posttool-autofix` has a regression test
+  for this.
 - Helpers that claim a notice is delivered must match the harness: for
   example Claude discards some notices (`PostCompact` `with_system_notice` is
   a no-op there).
@@ -48,8 +59,12 @@ changes keep the proptests in `tests/properties.rs`.
 
 ## Do not report
 
-Antigravity's pass-through being `ask` (least privilege);
-`#[allow(clippy::large_enum_variant)]` on arm enums.
+- Antigravity's pass-through being `ask` (least privilege).
+- `#[allow(clippy::large_enum_variant)]` on arm enums.
+- `TurnCompletionOutput::allow`. It is the neutral turn-completion answer (it
+  lets the turn end: Claude `{}`, Codex empty stdout, Antigravity
+  `{"decision":"stop"}`), not an auto-approval, and the generated
+  turn-completion starter uses it.
 
 ## Documentation to keep in sync
 

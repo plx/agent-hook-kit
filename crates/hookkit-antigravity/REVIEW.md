@@ -22,19 +22,29 @@ Antigravity specifics.
 - **Every typed output exits 0.** Antigravity ignores non-zero exits, so a
   block must be expressed in JSON. A new output path that relies on exit 2 is
   Important.
+- **`PreInvocation` blocks only with `terminationBehavior: "terminate"`.** An
+  `errorMessage` inject step alone marks the turn errored but does not stop
+  execution, so a blocking path must pair the two, as
+  `PreInvocationOutput::block` does. `PreInvocationTermination` deliberately
+  has no `force_continue` (the reference documents it only for
+  `PostInvocation`'s `TerminationBehavior`); do not merge the two enums.
 - **Emission.** Duplicate `permissionOverrides` are removed rather than
   rejected. `Stop` rejects an empty decision and near-misses of `continue`
   such as `"Continue"`.
 - **Identification.** Every event except `Stop` is shape-ambiguous, and
-  `SessionStart` overlaps all five others. Resolution must rely on the
-  discriminator or an explicit hint, never on shape alone.
+  `SessionStart` overlaps all five others, so those five need an explicit
+  hint; `Stop` alone resolves by sound shape. Antigravity has no
+  discriminator: the release-note `hookEventName` is kept verbatim but must
+  never select or contradict an event.
 
 ## Do not report
 
 - `allow()` still emitting `"allow"`, which Antigravity now treats as a
   pass-through; aligned code uses `ask` on purpose.
 - The `failure` process case being deliberately undeclared.
-- All logic living in a single `src/lib.rs`.
+- All event logic living in a single `src/lib.rs` (only the command
+  environment is in `src/environment.rs`).
+- `PostInvocation`'s no-op emitting `{"injectSteps":[]}` rather than `{}`.
 
 ## Documentation to keep in sync
 

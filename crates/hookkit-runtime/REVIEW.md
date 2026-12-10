@@ -10,8 +10,8 @@ Important is low.
 
 ## What Important means here
 
-- Any byte on stdout other than the exact emission, a trailing newline, or
-  partial stdout before a failure. Only the emission writer and
+- Any byte on stdout other than the exact emission, including a trailing
+  newline or partial stdout before a failure. Only the emission writer and
   `FailureResponse::emit` write stdout.
 - More than one stderr line on failure. The line is
   `hookkit: <program> <hook> failed: <cause chain>`; CR/LF inside error text
@@ -20,8 +20,11 @@ Important is low.
 - A `FailClosed` path that fails open, or a non-gating event that blocks.
   Claude `Stop`, `SubagentStop`, `TeammateIdle`, `TaskCompleted`, Codex
   `Stop`, `PostToolUse`, `PreCompact`, and the Codex model-request events must
-  stay non-blocking under either policy; blocking them traps the agent in a
-  loop.
+  stay non-blocking under either policy. Blocking a Stop-like event keeps the
+  agent working, and the rest have no exit-2 block (Codex `PostToolUse` exit 2
+  only replaces the tool result; Codex `PreCompact` and the model-request
+  events treat exit 2 as a plain failure, and `PreCompact`'s only stop,
+  `continue: false`, aborts the whole turn).
 - Lowering a failure for the wrong event. The order is: the resolved event,
   then the event the payload's discriminator names, then a same-harness hint,
   then the runner's own event. Failure classification must never run a native
@@ -56,6 +59,12 @@ Important is low.
   a JSON deny at exit 0. Claude `UserPromptSubmit` must keep stdout non-empty
   when blocking. Blocking reasons must be non-blank. The `claude` alias lowers
   like `claude-code`.
+- **Only execution runs inside `catch_panic`.** Reading stdin,
+  `RawInvocation::parse`, environment capture, and the whole failure path
+  (`report_run_failure`, the failure-line and cause-chain rendering,
+  `failure_response`, and `FailureResponse::emit`) run outside it, so a panic
+  there exits 101. Keep that code panic-free; a non-UTF-8 `argv[0]` once
+  panicked in this path.
 - **`catch_panic`** must restore the outer catching flag and clear the stored
   panic location.
 - **`ParserCheck::DeferToDecode`** callers must re-run resolution when

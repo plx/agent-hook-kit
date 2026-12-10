@@ -21,6 +21,15 @@ Report as Important any new dependency edge that breaks this graph:
   `hookkit-session-state` and `hookkit-file-activity` may only be
   dev-dependencies of the runtime.
 - `hookkit-tool-access` must not depend on `hookkit-session-state`.
+- `hookkit-shell` reaches the native crates only through its optional
+  `claude`, `codex`, and `antigravity` features, none enabled by default. Making
+  one a non-optional dependency, or a default feature, breaks its documented
+  "no harness dependency by default" contract.
+- A new edge between published crates must keep the staged publish order in
+  `RELEASE.md` valid: every dependency must be in an earlier group than its
+  dependent (for example, `hookkit-session-state` in group 2 cannot gain a
+  dependency on `hookkit-common` in group 3). Nothing checks this
+  automatically.
 - Pkl and runner code (`hookkit-pkl-config`, `hookkit-tool-runner`) never
   become dependencies of protocol or runtime crates.
 
@@ -30,14 +39,20 @@ Report as Important any new dependency edge that breaks this graph:
   public constructor produces, needs a `CHANGELOG.md` entry under
   `## Unreleased`; breaking changes go in the per-crate BREAKING list. Report
   a missing entry once per pull request.
-- Public error and identity enums are `#[non_exhaustive]`; a new public enum
+- Public error and identity enums are `#[non_exhaustive]` (session-state's
+  two-arm `EntityOperationError` is deliberately exhaustive); a new public enum
   that a downstream crate might match on should be too. Wildcard `_ =>` arms
   over these enums inside the workspace are expected, not a smell.
 - `Debug` and `Display` must not leak environment variable values or raw
-  payload bytes. `EnvironmentVariables` and `RuntimeContext` redact on purpose;
-  a new type that wraps them must not undo that with a derived `Debug`.
-  `HookkitError`'s `Display` text reaches a user-visible stderr line, so an
-  error message must not embed payload or environment values.
+  payload bytes. `EnvironmentVariables` and `RuntimeContext` redact on purpose,
+  and a derived `Debug` on a wrapper still calls their impls. Watch instead for
+  a type that holds the extracted values (the map from
+  `From<EnvironmentVariables>`) or a `RawInvocation`, whose own derived `Debug`
+  prints the payload bytes and parsed JSON. `HookkitError`'s `Display` text
+  reaches a user-visible stderr line, so an error message must not embed
+  environment values or format payload content beyond identities (serde_json's
+  own error text, which can quote an offending value, is already passed
+  through).
 - No panic (`unwrap`, `expect`, indexing, `unreachable!`) reachable from hook
   input, environment, or a public constructor's arguments. An `unreachable!`
   after an explicit presence check, or an `expect` on a value the function
@@ -67,8 +82,11 @@ Rules shared by `hookkit-claude`, `hookkit-codex`, and `hookkit-antigravity`:
   claims must cite that snapshot's `contract.yaml`, schemas, or `fixtures.yaml`.
 - **Harness-sent value sets are open.** A value outside the documented set
   must parse into an `Unknown(String)`-style variant, never fail. A parse
-  failure exits 1, which every harness treats as a non-blocking error, so a
-  closed enum makes a guard fail open on the next upstream release.
+  failure exits 1 under the default policy, which the harnesses treat as a
+  non-blocking error (except Claude Code `WorktreeCreate`/`WorktreeRemove` and
+  a Claude Code hook set to `"onFailure": "block"`), so a closed enum makes a
+  hook fail open, or a `FailClosed` guard deny every call carrying the new
+  value, on the next upstream release.
 - **Input is lossless.** Unknown fields are kept in a flattened `extra` map,
   and every positive fixture must re-serialize to the same JSON. Optional
   fields need `default` and `skip_serializing_if` so that an absent field is
@@ -80,11 +98,22 @@ Rules shared by `hookkit-claude`, `hookkit-codex`, and `hookkit-antigravity`:
   that require it.
 - **Error kinds.** A schema violation of a known event is
   `InvalidInputForHint`, not `InvalidJson`; a discriminator mismatch is
-  `InvalidForHint`. The runtime's failure lowering depends on the difference.
-- **Outputs the harness would ignore are rejected when the response is
-  built**, not at emission: blank block reasons, empty exit-2 stderr, text
-  that the harness would reinterpret as JSON. Rejecting at emission exits 1
-  and silently drops the block.
+  `InvalidForHint`. All three parsers report a schema violation this way (each
+  crate's `deserialize_input`; Antigravity has no discriminator, so it never
+  returns `InvalidForHint`); a past Codex regression surfaced a missing
+  `model` as `InvalidJson`. The rustdoc on `HookkitError::InvalidForHint` in
+  core predates this convention; reconcile it rather than follow it.
+- **Outputs the harness would ignore are never emitted.** Empty exit-2
+  stderr (blank after trimming on Codex) and Codex blank block reasons are
+  `InvalidProcessEmission`, and plain text the harness would parse as JSON is
+  re-routed to structured `additionalContext` (Claude Code `PreCompact`, which
+  has no such field, rejects it). Prefer rejecting where a builder already
+  returns `Result` (Claude Code `into_blocking_error`/`into_feedback_error`),
+  while the handler can still choose another response. Constructors that
+  return `Self` (Codex `block`/`deny`/`blocking_error`, Claude Code
+  `blocking_error`) and Antigravity's `Stop` decision are checked in `emit`,
+  which under the default policy exits 1 and drops the block, so their
+  rustdoc must say the check happens during emission.
 - **Command environments** fail only on state the harness itself would never
   produce. Partial, empty, or ambient optional variables yield `None`. When
   code changes what it accepts, the selected command-environment supplement
@@ -99,7 +128,8 @@ Rules shared by `hookkit-claude`, `hookkit-codex`, and `hookkit-antigravity`:
   left behind.
 
 Do not report: different no-op bytes per harness (Claude `{}` but empty on
-`PreCompact`, Codex empty, Antigravity `{}`), JSON member order, deprecated
+`PreCompact`, Codex empty, Antigravity `{}` but `{"injectSteps":[]}` on
+`PostInvocation`), JSON member order, deprecated
 shims that still emit discarded fields, hard-coded contract-ID strings in
 tests (they are meant to break on a refresh), or long version-pinned rustdoc
 caveats.

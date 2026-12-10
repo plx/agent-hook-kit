@@ -16,13 +16,22 @@ deliberately does not share code with `hookkit-claude`.
   a field optional for every event: a past change made `model` optional
   everywhere when only `SessionEnd` omits it.
 - **Empty stdout is the no-op on every event.** Do not emit `{}` for a no-op.
-- **Outputs Codex would silently ignore are rejected when built:** blank block
-  reasons and blank exit-2 stderr (`require_nonblank`, `blocking_stderr`), and
-  plain-text context that starts with `{` or `[`, which Codex would parse as
-  JSON and is routed to structured context instead. A blank block under
+- **Outputs Codex would silently ignore are rejected at emission** (in
+  `EventSpec::emit`; the constructors themselves accept them, as their rustdoc
+  says): blank block reasons and blank exit-2 stderr (`require_nonblank`,
+  `blocking_stderr`). Plain-text context that starts with `{` or `[`, which
+  Codex would parse as JSON, is routed to structured context instead. A blank block under
   `continue: false` is omitted so the context survives.
-- **`PreToolUse` decisions.** A deny lives only in `hookSpecificOutput`. There
-  is no bare allow and no ask; do not add either.
+- **A blank `PermissionRequestOutput::deny` message is still a valid
+  denial**: Codex substitutes its own text. Do not apply the blank-reason
+  rejection to it; that would turn a working deny into exit 1, which Codex
+  treats as a non-blocking failure, so the guard would fail open. Exit-2
+  `blocking_error` still needs non-blank stderr.
+- **`PreToolUse` decisions.** A JSON deny is `permissionDecision: "deny"`
+  inside `hookSpecificOutput`; Codex has no top-level `decision: "deny"`. The
+  legacy top-level `decision: "block"` (`block()`) and exit 2 with non-blank
+  stderr (`deny_stderr()`) are separate, valid ways to block. There is no bare
+  allow and no ask; do not add either.
 - **Model-request events** (`PreModelRequest`, `PostModelRequest`) are
   observation-only: they offer `no_op`, `diagnostic`, and `failure`. Stderr is
   significant at exit 0 on these two events.
@@ -35,8 +44,15 @@ deliberately does not share code with `hookkit-claude`.
   structured fields against the vendored schema under
   `contracts/vendor/codex/<revision>/generated`.
 - **Command environment.** Plugin variables count only as the full set of
-  four with matching aliases. Any partial or mismatched set yields `None`,
-  never an error, because Codex hooks inherit the parent's environment.
+  four with non-empty values and matching aliases. Any partial, empty, or
+  mismatched set yields `None`, never an error, because a Codex hook's
+  environment replays a snapshot of Codex's own environment, which can carry
+  ambient values.
+- **Required but nullable stays lossless.** `transcript_path` is a required
+  key whose value may be `null`, so it is deliberately `Option<_>` without
+  `default`/`skip_serializing_if` and a `null` re-serializes as `null`. Do not
+  ask for the optional-field serde attributes on it (or on another
+  required-nullable field): the key would disappear on re-serialization.
 
 ## Tests that must accompany a change
 

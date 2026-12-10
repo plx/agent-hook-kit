@@ -7,7 +7,7 @@ what it reports. The governing rule, stated at the top of
 `tests/adversarial.rs`, is: **a complete report that omits a file the shell
 may touch is a bypass.** Anything the analysis cannot model must surface as a
 typed gap in `FileAccessReport::unresolved` or as a `Partial`/`Unavailable`
-`BashAnalysis`, never as silence.
+`BashAnalysisOutcome`, never as silence.
 
 ## What Important means here
 
@@ -16,7 +16,8 @@ typed gap in `FileAccessReport::unresolved` or as a `Partial`/`Unavailable`
 - Removing, narrowing, or short-circuiting a gap emission: dynamic command
   names, unknown commands, unknown or dynamic options, unknown wrapper options,
   exhausting `MAX_WRAPPER_DEPTH`, `Partial`/`Unavailable` analysis, dialect
-  gaps, and `UnknownAfterDirectoryChange` after `cd`/`pushd`/`popd`.
+  gaps, and `WorkingDirectoryMayHaveChanged` (base
+  `UnknownAfterDirectoryChange`) after `cd`/`pushd`/`popd`.
 - A previously detected candidate turning into gap-only. Under the guard's
   `inspect_known` posture gaps are let through, so this is a bypass even
   though a gap exists.
@@ -24,7 +25,7 @@ typed gap in `FileAccessReport::unresolved` or as a `Partial`/`Unavailable`
   fully understood without evidence of its option grammar.
 - Breaking the cost bounds: work that is unbounded or quadratic in input size,
   a new per-node rescan of the source, re-parsed substitutions not charged
-  against the same `AnalysisLimits`, or recursion where the existing code
+  against the same `BashAnalyzerLimits`, or recursion where the existing code
   iterates (`&&`/`||` chains are walked iteratively on purpose).
 - Any filesystem access, canonicalization, or glob expansion in this crate.
   Path handling is lexical through `hookkit_core::normalize_utf8_path`;
@@ -40,6 +41,14 @@ common benign command.
   must produce a gap, not "skip and continue". Watch for GNU versus BSD
   option-order differences and for options that change which positionals are
   paths (`grep`/`rg` `-e`/`-f`, `sed` `r`/`w`/`e` commands, `find -exec`).
+- **Command-name matching.** Bundled semantics, wrapper unwrapping, and `cd`
+  detection select a command by exact name or by the basename of a path in a
+  standard system binary directory (`builtin_command_name`,
+  `SYSTEM_BIN_DIRECTORIES`). Widening this to any basename would let a
+  workspace script (`./cat`, `scripts/rm`) inherit a builtin's semantics,
+  including file-free `echo`/`test`, instead of an unknown-command gap. Ask
+  for a negative test when this logic changes; only a positive one
+  (`/usr/bin/cat .env`) exists.
 - **Follow Bash, not the tree-sitter grammar.** Where the grammar's tree shape
   differs from what Bash executes, the analysis must follow Bash (the README
   lists the known cases). A form that cannot be modeled exactly must become
@@ -52,19 +61,27 @@ common benign command.
 - **Directory-changing commands.** After any `cd`/`pushd`/`popd`, resolution
   is withheld (`resolved: None`, base `UnknownAfterDirectoryChange`). A `cd`
   inside a loop or function body taints from the start of the outermost
-  enclosing loop or function. Do not narrow this to "only later commands".
-- **Multi-operand destinations.** `cp`/`mv`/`ln` with several sources or a
-  directory destination modify entries under the destination, so its scope
-  must be descendant, not `Exact`.
+  enclosing loop or function. Detection (`earliest_directory_change`) runs the
+  same wrapper unwrapping and name matching as the semantics table, so a
+  `cd` reached through `builtin`, `command`, `exec`, `sudo`, or `/usr/bin/cd`
+  must still taint later relative paths; `builtin cd` was a past miss. Do not
+  narrow any of this to "only later commands".
+- **Copy, move, and link destinations.** Any `cp`/`install`/`mv`/`ln`
+  destination may be an existing directory that receives the sources, so it
+  is always `ExactOrDescendants` (never `Exact` or `Descendants`), even with
+  one source. `mv` sources and recursive or archive (`-r`/`-R`/`-a`) `cp`
+  sources are `ExactOrDescendants` too.
 - **Exact adapters.** Adapters in `adapters.rs` must not guess tool-name
   aliases (`shell`, `exec_command`) or turn a relative tool-input cwd into
   `cwd`; Codex adapters report `UnverifiedFallback` on purpose.
 - **Literal-operand fallback adds, never replaces.** It may add `Heuristic`
   candidates but must keep the original gap, and it stays `Disabled` by
   default.
-- **Limits.** Changes to defaults in `AnalysisLimits`, brace-expansion caps,
-  or `MAX_WRAPPER_DEPTH` must keep overflow marking the result incomplete or
-  the word dynamic, and must update the crate README's limits table.
+- **Limits.** Changes to defaults in `BashAnalyzerLimits`, the brace-expansion
+  caps (`MAX_BRACE_WORDS`, `MAX_BRACE_WORD_CHARS`, `MAX_BRACE_DEPTH`), or
+  `MAX_WRAPPER_DEPTH` must keep overflow marking the result incomplete or the
+  word dynamic. A `BashAnalyzerLimits` default change must also update the
+  default-limits sentence in the README's "Analysis boundary" section.
 
 ## Tests that must accompany a change
 
@@ -86,8 +103,7 @@ These are deliberate and documented:
 
 - Gaps for unknown commands such as `git`, pagers classified as indirect
   evaluation, `{,}` treated as dynamic, zsh-reading gaps under the `Unknown`
-  dialect, glob matching broader than the shell's (dotfiles), and withholding
-  resolution after any `cd`, even inside a subshell.
+  dialect, and withholding resolution after any `cd`, even inside a subshell.
 - `echo`, `printf`, `test`, and `[` being file-free, including stat-only
   `[ -f x ]`.
 - `apply_patch` handled with no shell candidates; `hookkit-tool-access` parses
@@ -100,7 +116,7 @@ These are deliberate and documented:
 
 ## Documentation to keep in sync
 
-The crate README (file-access rules, adapter table, default limits, the list
-of grammar-versus-Bash differences), `docs/testing.md` (adversarial corpus and
-differential lane), and `CHANGELOG.md` (security and correctness fixes; mark
-breaking API changes).
+The crate README (file-access rules, adapter table, the default limits in
+"Analysis boundary", the list of grammar-versus-Bash differences),
+`docs/testing.md` (adversarial corpus and differential lane), and
+`CHANGELOG.md` (security and correctness fixes; mark breaking API changes).

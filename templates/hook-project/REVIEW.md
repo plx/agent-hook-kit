@@ -12,19 +12,41 @@ generated project.
 
 ## What Important means here
 
-- **Generated code that would not compile** on Rust 1.85 or against the pinned
-  HookKit revision.
+- **Generated code that would not compile** on Rust 1.85 or against this
+  checkout's crates, or against a pinned HookKit revision that already
+  includes every API it uses. A feature pull request that adds or changes an
+  API the template uses fails the pinned lane (`tests/run.sh --case pinned`)
+  until the follow-up repin; that is expected (see `RELEASE.md`).
 - **Exit-code semantics in generated CLIs.** Generated binaries exit 1 on
-  usage errors, not Clap's default 2, because every harness reads exit 2 as a
-  block. Guard-only policy guards fail closed instead.
+  usage errors, not Clap's default 2, because Claude Code and Codex read exit
+  2 as a block (Antigravity documents no exit codes and fails open on a
+  non-zero exit). Guard-only policy guards (`policy_guard` whose only aligned
+  family is `pre_tool`) fail closed instead: exit 2, or a JSON deny on
+  Antigravity. A policy guard that also serves other families exits 1 on
+  purpose, because exit 2 would also erase prompts or keep a session from
+  stopping.
 - **Permission semantics in starters.** Claude Code and Codex `PreToolUse`
-  starters pass through; they must not emit `allow`, which skips the user's
-  permission prompt. `xtask` has a test for this; do not weaken it.
-- **Hand-edited generated files.** Files marked `@generated` (including
-  `questions/catalog.yml` and the generated scaffolds under
-  `template/{{ crate_path }}/`) come from `cargo xtask template-catalog sync`.
-  A catalog edit without re-running sync, or a hand edit to generated output,
-  is Important.
+  starters pass through; they must not emit `allow`, which skips Claude
+  Code's permission prompt and, without `updatedInput`, fails the hook run on
+  Codex. `xtask` has a test for this; do not weaken it. An Antigravity
+  `PreToolUse` starter answers "no objection" with `ask`, never `allow`
+  (builds that predate its redefinition auto-approve on it) or
+  `auto_approve`; the `xtask` test excludes Antigravity, so nothing else
+  guards this.
+- **Breaking user-owned seams.** Paths in `_skip_if_exists`
+  (`src/hooks/{pre_tool,native,aligned,state_types}/*.rs`,
+  `session_bootstrap.rs`, `config/**`) belong to the user after the first
+  render and are never rewritten by `copier update` or `recopy`. A
+  `src/scaffold/` change that calls a seam with a new signature, or expects a
+  new item in a user-owned file, compiles in fresh renders but breaks every
+  existing project on update.
+- **Hand-edited generated files.** `cargo xtask template-catalog sync`
+  generates `questions/catalog.yml` and the handler stubs under
+  `template/{{ crate_path }}/src/hooks/{native,aligned}/` (marked
+  `@generated`; the hand-written `src/scaffold/` templates are not), plus the
+  unmarked JSON fixtures under `template/{{ crate_path }}/fixtures/`. A
+  catalog edit without re-running sync, or a hand edit to generated output, is
+  Important.
 - **A bad pin.** `catalog/compatibility.yml` is the single source for
   `copier_version`, `rust_msrv`, `pkl_version`, `git_revision`, and
   `crates_io_version`. `git_revision` must be a full 40-character SHA that is
@@ -33,10 +55,11 @@ generated project.
   commits that later vanished from `main` after a squash were a past bug.
 - **Formatting of `compatibility.yml`.** CI and `scripts/release-check.sh`
   read it with `sed`: values stay unquoted and `git_revision` stays at
-  two-space indent. Reformatting it breaks CI silently.
-- **Generated tests that assert on user-owned files.** Paths in
-  `_skip_if_exists` belong to the user after the first render; generated
-  tests must not assert their exact content.
+  two-space indent. Reformatting it breaks those readers, and CI then fails
+  with an indirect error (a bare `test -n`, a failed Pkl download, or a
+  misleading "not reachable from main") instead of one that names the format.
+- **Generated tests that assert on user-owned files.** Generated tests must
+  not assert the exact content of `_skip_if_exists` paths.
 - **Wrong repository coordinates or VCS refs.** Past bugs used the wrong
   repository owner and `--vcs-ref :current:` instead of `HEAD`.
 
@@ -47,7 +70,8 @@ generated project.
   a new crate dependency must update them deliberately.
 - A new aligned family needs `catalog/alignment-families.yml`, a runtime
   marker, and sync.
-- `tests/README.md`, the "Generate A Hook Project" section of `README.md`, and
+- `tests/README.md`, `README.md` ("What This Repository Provides",
+  "Prerequisites", "Generate A Hook Project", and "Build And Test"), and
   `RELEASE.md` contain version literals that no check verifies; keep them in
   step with `compatibility.yml`.
 

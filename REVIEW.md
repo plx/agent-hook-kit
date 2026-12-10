@@ -18,7 +18,8 @@ Reserve 🔴 Important for findings that would, for a realistic invocation:
 - change a hook's stdout bytes, protocol stderr, or exit status away from what
   the registry-selected frozen contract snapshot specifies for that harness and
   event (including adding a trailing newline, printing partial stdout before a
-  failure, or emitting `{}` where empty stdout or `null` is required);
+  failure, emitting `{}` where empty stdout is required, or empty stdout where
+  `{}` is required);
 - make a guard fail open: a policy or `PreToolUse`-style hook that allows,
   passes through, or exits non-blocking when it should deny, or that a
   realistic input (shell syntax, path spelling, symlink, relative path after
@@ -37,7 +38,9 @@ Reserve 🔴 Important for findings that would, for a realistic invocation:
   process escape a hook runner.
 
 Everything else, including naming, refactoring suggestions, doc wording, and
-test organization, is 🟡 Nit at most.
+test organization, is 🟡 Nit at most, unless a later section of this file or a
+directory's own `REVIEW.md` names it Important (for example a new silent Pkl
+test skip, or a weakened CI gate).
 
 ## Cap the nits
 
@@ -85,9 +88,14 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
 - `Unknown` or catch-all variants that accept harness-sent values outside a
   documented set. Forward compatibility is intentional and locked in by
   `OPEN_VALUE_SET_NEGATIVES` in `crates/hookkit-conformance/src/lib.rs`.
-- A single deliberate stderr line before exit 1 on a command-line argument
-  error in a runner binary (for example `session-start-state-agent-hook`). That
-  matches the runtime's one-line failure report.
+- Deliberate stderr on a command-line argument error, written before any hook
+  input is read: clap's multi-line error with exit 1 from the
+  `hookkit-tool-runner` binaries (`CliError::exit`) and `codex-claude-rules`,
+  the one-line usage message with exit 1 in `shared-posttool-autofix`, the
+  one-line unsupported-harness message in `session-start-state-agent-hook`,
+  and `forbidden-file-guard`'s one-line usage diagnostic, which fails closed
+  (exit 2, or the runtime's fail-closed response when `--harness` names a
+  harness).
 - Prose style, typos, and Markdown formatting in `CHANGELOG.md`, `planning/`,
   audits, and ADRs, unless the text states something false about behavior.
 - ADR numbering (four digits through `0012`, three digits from `013`).
@@ -100,7 +108,10 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
   `hookkit-tool-runner` binaries) must not write to stdout or stderr directly
   with `println!`, `print!`, `eprintln!`, `dbg!`, or `std::io::stdout()`.
   Output goes through native output types; diagnostics go through a
-  `DiagnosticsSink` or `hookkit_runtime::artifacts`.
+  `DiagnosticsSink` or `hookkit_runtime::artifacts`. The exceptions are
+  `hookkit-runtime`'s own emission writer and `FailureResponse::emit`, which
+  own the process streams, and argument-error stderr in binaries (see "Do not
+  report").
 - User-visible versus agent-visible text must go in the field the native output
   type provides for it (for example Claude `systemMessage` versus
   `additionalContext`). Exit-0 stderr is discarded or hidden by most harnesses,
@@ -143,8 +154,12 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
   feature in an example or `xtask` will not fail CI; report it anyway.
 - New dependencies go in `[workspace.dependencies]` as caret requirements, not
   exact pins, and must have a release compatible with Rust 1.85 that the
-  committed `Cargo.lock` actually selects. A dependency change without a
-  regenerated `THIRD_PARTY_LICENSES.md` will fail CI; mention it once.
+  committed `Cargo.lock` actually selects. A change to `hookkit-tool-runner`'s
+  normal (non-dev, non-build) dependency graph, including a `Cargo.lock`
+  version bump of a crate in it, needs a regenerated `THIRD_PARTY_LICENSES.md`
+  or CI fails; mention it once. A dev-dependency, or an `xtask`,
+  `hookkit-conformance`, or example dependency outside that graph, does not
+  touch the file.
 
 ### Tests
 
@@ -179,10 +194,20 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
 Review rules for `examples/` and `fixtures/` live here because Code Review
 skips `REVIEW.md` files inside directories with those names.
 
-- Examples are documentation that users copy. Hold policy examples
-  (`codex-bash-guard`, `forbidden-file-guard`, `codex-claude-rules`) to the
-  same fail-closed and shell-analysis rules as library code; a bypass in an
-  example is Important.
+- Examples are documentation that users copy. Hold the guard examples
+  (`codex-bash-guard`, `forbidden-file-guard`) to the same fail-closed and
+  shell-analysis rules as library code; a bypass in a guard example is
+  Important. `codex-claude-rules` only injects context and deliberately fails
+  open (usage errors exit 1, default non-blocking policy); hold it to the
+  shell-analysis rules, not the fail-closed ones.
+- Example binaries must handle their own command-line argument errors with a
+  harness-safe exit status. Clap's default `Cli::parse()` exits 2, which
+  Claude Code and Codex treat as a block: a non-guard example must use
+  `try_parse` and exit 1 (0 for `--help`/`--version`), while a guard example
+  must fail closed (exit 2 with the usage diagnostic as the reason, or a
+  native deny when the harness is known). A new or changed example that calls
+  `Cli::parse()`, or a guard that exits 1 on a bad flag (letting every call
+  through on a typo such as `--confg`), is Important.
 - `README.md`'s "Run The Examples With Fixtures" commands and "Example Behavior
   Summary" bullets must stay true for the example code. Example READMEs and
   their `fixtures/` must agree with the binary's flags and output.
@@ -209,12 +234,19 @@ skips `REVIEW.md` files inside directories with those names.
     `hookkit-tool-runner`'s dependency graph).
   An unpublished crate needs `publish = false` and stays out of the package
   loops, like `hookkit-conformance`.
-- Version pins. `cargo xtask template-catalog check` cross-checks the Copier,
-  Rust, and Pkl pins between `templates/hook-project/catalog/compatibility.yml`,
-  `copier.yml`, `Cargo.toml`, CI, and `scripts/release-check.sh`, so do not
-  report those unless the check itself is changed. Nothing checks the
-  `cargo-about` pin (CI versus `scripts/regen-licenses.sh`), the `uv` pin in
-  CI, or version literals in `README.md`, `RELEASE.md`, and
+- Version pins. `cargo xtask template-catalog check` cross-checks the numeric
+  Copier, Rust, and Pkl pins between
+  `templates/hook-project/catalog/compatibility.yml`, `copier.yml`,
+  `Cargo.toml`, CI, `scripts/release-check.sh`, and the `copier==` pin in
+  `templates/hook-project/tests/run.sh`, so do not report a numeric mismatch
+  among those unless the check itself is changed. The check reads only
+  numeric versions after fixed prefixes and needs just one
+  `dtolnay/rust-toolchain@` pin anywhere in `ci.yml`, so still report a CI job
+  or `scripts/release-check.sh` that moves its Rust 1.85.0 toolchain to a
+  non-numeric ref (such as `stable` or a variable), or a Rust or Pkl version
+  hard-coded outside those prefixes instead of read from the catalog. Nothing
+  checks the `cargo-about` pin (CI versus `scripts/regen-licenses.sh`), the
+  `uv` pin in CI, or version literals in `README.md`, `RELEASE.md`, and
   `templates/hook-project/tests/README.md`; report a mismatch there.
 
 ## CI workflows

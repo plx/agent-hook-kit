@@ -16,8 +16,10 @@ this directory.
   to follow a rename.
 - **Hand edits to `builtin-deferred-workflow-audit.md`.** It is generated
   from the builtin catalog and checked by `builtin_catalog_audit_is_current`
-  in `crates/hookkit-pkl-config/tests/builtins.rs`; regenerate it with
-  `HOOKKIT_PRINT_BUILTIN_AUDIT=1`.
+  in `crates/hookkit-pkl-config/tests/builtins.rs`. Regenerate it by running
+  that test with `HOOKKIT_PRINT_BUILTIN_AUDIT=1` and `--nocapture` and copying
+  the text between the `HOOKKIT_AUDIT_BEGIN`/`HOOKKIT_AUDIT_END` markers (the
+  variable only prints; it writes nothing).
 - A new audit or ADR that states something false about current behavior,
   when the claim is checkable against the code or the selected snapshot.
 

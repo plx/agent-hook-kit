@@ -28,13 +28,19 @@ loosen a check or alter frozen output?**
   an entry; `contracts freeze` prints the line to add.
 - **Drift-script interface.** `contracts upstream-sources` prints 11
   tab-separated columns that `scripts/check-upstream-contract-drift.sh` reads
-  positionally. Changing the column set or order requires changing the script
-  in the same pull request.
+  positionally with `IFS=$'\t' read`. Changing the column set or order
+  requires changing the script in the same pull request. Absent fields must
+  print `-`, never an empty string: Bash collapses consecutive tab
+  delimiters, so an empty field silently shifts every later column. Keep
+  `render_source_row`'s rejection of empty or whitespace-bearing fields.
 - **Template sync output.** `template-catalog sync` writes
   `templates/hook-project/questions/catalog.yml` and deletes and rewrites the
-  generated fixtures and `src/hooks/{native,aligned}` scaffolds under
-  `templates/hook-project/template/{{ crate_path }}/`. A change that could
-  delete a user-owned (`_skip_if_exists`) path is Important.
+  generated `fixtures/`, `src/hooks/native/`, and `src/hooks/aligned/` trees
+  under `templates/hook-project/template/{{ crate_path }}/`; that is intended,
+  even though the native and aligned files render to `_skip_if_exists` paths
+  in `copier.yml`. A change that could delete a hand-authored template file
+  outside those trees (for example `src/hooks/pre_tool/`, `state_types/`,
+  `session_bootstrap`, or `mod.rs.jinja`) is Important.
 
 ## Always check
 
@@ -42,8 +48,9 @@ loosen a check or alter frozen output?**
   `_min_copier_version`, the `copier==` pin in the template test runner,
   `rust-version` in `Cargo.toml`, the `dtolnay/rust-toolchain@` pins and Pkl
   download in `.github/workflows/ci.yml`, and the `cargo +` toolchain in
-  `scripts/release-check.sh`. When a pin moves, this check should move with
-  it rather than be relaxed.
+  `scripts/release-check.sh`, each against
+  `templates/hook-project/catalog/compatibility.yml`. When a pin moves, this
+  check should move with it rather than be relaxed.
 - A new aligned family needs an `implemented_alignment_markers` entry.
 - Event-scaffold contracts must be implemented command contracts with native
   input and output.

@@ -10,7 +10,9 @@ ripples into every native crate, the runtime, and conformance.
 ## What Important means here
 
 - **Byte exactness of `ProcessEmission`.** Empty bytes, `{}`, `null`, and text
-  stay distinct; fields stay private; protocol stderr requires a non-zero exit.
+  stay distinct; fields stay private; a stderr-only outcome
+  (`command_stderr`, `command_required_stderr`) requires a non-zero exit, and
+  exit-0 protocol stderr goes through `command_unchecked`.
   Typed handlers must not be able to return a raw `ProcessEmission`;
   `command_unchecked` is the deliberate escape hatch for protocol authors.
 - **Identity conflation.** `EventId` is always scoped by its harness;
@@ -27,8 +29,11 @@ ripples into every native crate, the runtime, and conformance.
   data, and empty input are rejected; nesting is capped at
   `MAX_NESTING_DEPTH` (127).
 - **Leakage.** `EnvironmentVariables`' `Debug` redacts values and
-  `RuntimeContext`'s omits the raw payload and the sink. A derived `Debug` on
-  a type holding either undoes this.
+  `RuntimeContext`'s omits the raw payload and the sink, and a derived `Debug`
+  on a wrapper calls these impls and stays redacted. But `RawInvocation`
+  itself derives `Debug` and prints the bytes and parsed JSON, so a derived
+  `Debug` on a type holding a `RawInvocation` or a copy of the variable values
+  leaks them.
 - **Inference.** `NativeContext` holds only what an adapter supplied. The
   `path` helpers must never touch the filesystem or the process environment;
   canonicalization and symlink resolution are explicit caller concerns.
@@ -39,9 +44,14 @@ ripples into every native crate, the runtime, and conformance.
 
 - `DiagnosticsSink::record` implementations must not panic.
 - `HookkitError` is `#[non_exhaustive]`. Its `Display` text ends up in the
-  user-visible stderr line: a wrapper variant should either print its
-  `#[source]` text or leave it to the cause chain, not both, so the runtime's
-  chain de-duplication keeps working. Messages must not embed values.
+  user-visible stderr line. A wrapper variant that prints its `#[source]` text
+  must print it last, as `Io`, `InvalidJson`, `InvalidInputForEvent`, and
+  `Handler` do, or leave it to the cause chain: the runtime's chain
+  de-duplication skips a cause only when it is a suffix of the text rendered
+  so far. Messages must not embed environment values or format payload
+  content beyond identities; serde_json's own error text (which can quote an
+  offending value) is already passed through by `InvalidJson` and the
+  parsers.
 - A new error variant must actually be constructed somewhere; dead variants
   have been removed before.
 - Path helpers: watch edge cases like `expand_home("~")` returning a trailing
@@ -62,4 +72,9 @@ being public; `DISABLED_DIAGNOSTICS` discarding records; the `expect` in
 ## Documentation to keep in sync
 
 The identity-types list in `README.md` ("Exact, Selected, and Aligned
-Execution") and `CHANGELOG.md` BREAKING entries.
+Execution") and `CHANGELOG.md` BREAKING entries. The rustdoc on
+`NativeContext::workspace_roots` and `RuntimeContext::workspace_roots`
+describes what each harness adapter stores (`cwd` on Claude Code and Codex
+turn-scoped events, nothing on Codex `PreToolUse`/`PermissionRequest`/
+`PostToolUse`, `workspacePaths` on Antigravity); a change to a native crate's
+context must update it and the matching `README.md` paragraph together.

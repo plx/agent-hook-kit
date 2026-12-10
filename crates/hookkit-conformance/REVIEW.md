@@ -38,9 +38,11 @@ it refuses to accept, so the main review question for any change here is:
   test.
 - `tests/repository_fixtures.rs` maps file stems to wire names and checks the
   repository `fixtures/`: Antigravity needs exactly one input fixture per
-  event, and each golden must appear in the test's map and equal the
-  constructor output byte for byte (exit 0, empty stderr, one trailing
-  newline).
+  event; the set of golden files must equal the test's map; and each golden
+  must equal the constructor's JSON stdout byte for byte after the test
+  appends one trailing newline when the emission lacks it (exit 0, empty
+  stderr). The golden test therefore does not pin the emission's own newline
+  framing; the snapshot process cases do.
 - `docs/testing.md` section 1 describes the allowlist; keep it accurate.
 
 ## Do not report

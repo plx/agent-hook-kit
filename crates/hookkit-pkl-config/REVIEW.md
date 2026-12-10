@@ -17,24 +17,35 @@ this crate returns.
   `.local.pkl` replacing an inner project's root.
 - **A Pkl default on a settings field.** Every `Settings`, `FileActivity`,
   and `DeferredReporting` field in `Config.pkl` is nullable with no Pkl
-  default, and the defaults live in Rust (`apply_to` in `schema.rs`). A Pkl
-  default silently breaks layering, because a later layer can no longer
-  inherit an earlier one's value.
+  default, and the defaults live in Rust (the `Default` impls in `schema.rs`,
+  which each patch's `apply_to` overlays). A Pkl default silently breaks
+  layering, because a later layer can no longer inherit an earlier one's
+  value.
 - **An incomplete new setting.** A new setting needs a nullable Pkl field, the
   `Option` in the patch type, `apply_to`, the Rust default, and documentation.
+  A new nested settings object needs its own `*Patch` type with per-field
+  `Option`s and a nested `apply_to`, as `FileActivitySettingsPatch` and
+  `DeferredReportingPatch` have, not `Option<FullStruct>` in `SettingsPatch`:
+  replacing the whole object was a past bug where a later layer that set one
+  `fileActivity` field reset the others.
 - **Evaluation safety.** One `pkl` process evaluates all layers in an
   exclusively created 0700 staging directory; it runs with null stdin, a 60
   second timeout, and both pipes drained concurrently. A predictable or shared
   staging directory, a missing timeout, or sequential pipe reads (deadlock on
-  a full pipe) are Important. Error text must name the user's real files or
-  `<hookkit embedded builtins>`, never deleted temp paths.
+  a full pipe) are Important. Error text for discovered and explicit files
+  must name the user's real files, `<hookkit embedded builtins>`, or
+  `<hookkit layer aggregator>`, never deleted temp paths (in-memory sources
+  report their staged path by design).
 - **Reclassifying a `PklConfigError` variant.** The turn-completion runner's
   environment-failure classification decides which configuration errors block
   a Stop, so adding or moving a variant changes that behavior.
 - **A builtin "check" that writes files.** The catalog validator enforces
-  unique ids; that each enabled tool has a read-only check (`writes = "none"`)
-  or a verifier phase; that mutators declare what they write; and that
-  exit-code lists do not overlap and `clean` is non-empty. Do not weaken it.
+  unique ids; that each enabled workflow has a read-only check
+  (`writes = "none"`) and each legacy-phase tool a read-only verifier phase,
+  unless a mutating-only tool carries a non-empty `unverifiedRemedyFallback`
+  (the shipped catalog has none; treat a new one as Important); that mutators
+  declare what they write; and that exit-code lists do not overlap and
+  `clean` is non-empty. Do not weaken it.
 - **Wrong tool semantics in a builtin.** Read the tool's documented exit codes
   and output channels. Past bugs: `jq -e` flagging every valid file, `jq`
   parsing several files as one stream, `=======` heading underlines tripping

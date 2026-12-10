@@ -9,9 +9,13 @@ often found only during a release or a scheduled run. Review them as code.
   evidence mismatch, 2 means discovery itself failed, so a broken check never
   looks clean. A change that can turn a discovery failure into 0 or 1 is
   Important.
-- It relies on `set -euo pipefail`, including inside command substitutions,
-  to propagate failures. Any `|| true`, unchecked pipeline, or swallowed
-  error is Important.
+- It runs under `set -euo pipefail`, but Bash does not apply `set -e` inside
+  command substitutions (the script sets no `inherit_errexit`), and a bare
+  `set -e` exit carries the failing command's own status, often 1, which
+  reads as drift. Its network, Git, and `xtask` steps therefore end in
+  `|| fail` (exit 2). Report a new fallible substitution or pipeline without
+  `|| fail`, and any new `|| true` or swallowed error. The one deliberate
+  fallback is `|| printf 'absent'` for a path missing at upstream HEAD.
 - It must never modify the checkout, and it must take every revision, URL,
   and hash from `cargo xtask contracts upstream-sources`, with no hard-coded
   URLs or hashes. It reads that command's 11 tab-separated columns

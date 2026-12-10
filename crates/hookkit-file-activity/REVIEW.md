@@ -3,9 +3,10 @@
 This crate keeps post-tool modification evidence, appends it to the windowed
 `pending-files` entity in session state, and reconciles it with an mtime scan
 and optional Git status so the turn-completion hook can check every file the
-agent changed. Its consumers are non-blocking observers, so a missed file is
-less urgent than in a guard, but the design promise is that nothing is dropped
-without leaving a gap or being recovered by reconciliation.
+agent changed. Its consumers never gate a tool call (the turn-completion hook
+can block a Stop, not an edit), so a missed file is less urgent than in a
+guard, but the design promise is that nothing is dropped without leaving a
+gap or being recovered by reconciliation.
 
 ## What Important means here
 
@@ -15,17 +16,21 @@ without leaving a gap or being recovered by reconciliation.
 - Changing persistence order. Pending evidence is written first, then scan
   progress, then the cursor, so a crash only widens the next scan. Writing the
   cursor or progress before the evidence can lose files.
-- Moving the cursor backwards. It is a monotonic maximum.
+- Moving the cursor backwards. It is a monotonic maximum. When a resumed scan
+  stops again inside the owed tail, the cursor must not advance
+  (`advance_cursor: false`), because entries before the resume point were not
+  rescanned, and the resume point must keep the older `tail_since`.
 - A handled baseline suppressing a direct observation. Baselines suppress only
   fallback (scan) evidence, and a failed fingerprint never suppresses.
 - A change to a persisted serde type (`FileActivityEvent`, evidence shapes,
   scan progress) without an entity version bump. There is deliberately no
   migration from older versions, so an unversioned change corrupts existing
   sessions.
-- Resolving Git porcelain paths against the hook `cwd` instead of the
-  repository root. `git status --porcelain` paths are repository-relative; a
-  hook running in a subdirectory must not misplace them. This was a real past
-  bug.
+- Joining Git porcelain paths straight onto a reconciliation root.
+  `git status --porcelain` paths are repository-relative whatever `-C` names,
+  so status is limited to the root with a `.` pathspec and each path is
+  re-rooted by stripping the root's `git rev-parse --show-prefix`; a root in a
+  monorepo subdirectory must not misplace them. This was a real past bug.
 
 ## Always check
 
@@ -34,6 +39,11 @@ without leaving a gap or being recovered by reconciliation.
   back to the older owed bound. A truncated scan records a resume point and
   never skips the tail. The compaction epoch must not move the bootstrap bound
   past the conversation start.
+- **Self-exclusion.** `reconcile` always adds the session-state directory to
+  the excluded roots, and makes roots and excluded roots absolute against the
+  process cwd before comparing them. Dropping either step lets the hook's own
+  journal writes (including a relative `--state-dir`) show up as
+  agent-modified files.
 - **`resolve_files`.** Exact targets are resolved first and are not charged to
   the budget. `exhausted_target` and `unattempted_targets` must stay the suffix
   of `unresolved_targets`. A missing, ignored, or excluded scope resolves as
@@ -55,8 +65,9 @@ without leaving a gap or being recovered by reconciliation.
 
 Persistence-order, cursor, and timestamp changes need tests (the crate already
 has proptests for cursor monotonicity). Reconciliation changes need a real
-temporary directory test, and Git changes need a test where the hook runs in a
-repository subdirectory.
+temporary directory test, and Git changes need a test where the
+reconciliation root is a repository subdirectory (as in
+`git_dirty_fallback_reroots_paths_from_a_repository_subdirectory`).
 
 ## Do not report
 
