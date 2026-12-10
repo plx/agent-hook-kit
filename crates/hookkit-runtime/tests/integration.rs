@@ -87,7 +87,9 @@ fn build_layout() -> &'static BuildLayout {
 /// The cargo profile directory that holds `executable`, in either test
 /// executable layout described on [`BuildLayout`].
 fn profile_directory(executable: &Path) -> Option<&Path> {
-    let name = |path: &Path| path.file_name().and_then(|name| name.to_str());
+    fn name(path: &Path) -> Option<&str> {
+        path.file_name().and_then(|name| name.to_str())
+    }
     let directory = executable.parent()?;
     match name(directory)? {
         "deps" => directory.parent(),
