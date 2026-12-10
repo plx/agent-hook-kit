@@ -17,10 +17,11 @@ native crates are in `crates/REVIEW.md`; this file adds Claude Code specifics.
   (`src/model_switch.rs`). A field the snapshot requires for that event must
   be checked. Relaxing one is the only sanctioned exception to the root
   `REVIEW.md` rule against treating a required field as optional and to
-  "Required means required" in `crates/REVIEW.md`; it needs an entry (today
-  `team_name` on `TeammateIdle`, which the snapshot still requires) in
-  `TOLERATED_MISSING_FIELDS` in
-  `tests/snapshot_contract.rs` with a reason. A past miss: `CwdChanged`
+  "Required means required" in `crates/REVIEW.md`; it needs an entry with a
+  reason in `TOLERATED_MISSING_FIELDS` in `tests/snapshot_contract.rs` (today
+  `team_name` on `TeammateIdle` is the only entry relaxing a field the
+  selected snapshot requires; the `command_source` entry covers a field the
+  snapshot leaves optional). A past miss: `CwdChanged`
   accepted a payload without `new_cwd`.
 - **Empty, `{}`, and text are different outputs.** `no_op()` prints `{}`
   except on `PreCompact`, where it prints nothing because Claude Code uses
