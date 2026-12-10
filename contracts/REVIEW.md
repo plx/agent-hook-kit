@@ -50,9 +50,10 @@ change a content manifest or fail `verify-vendor`.
   output. Every Antigravity snapshot file except its `MANIFEST.sha256` (which
   `contracts freeze` writes; there is no Antigravity generator), Codex
   `events/pre-tool-use`, Claude Code `events/worktree-create`, and every
-  `snapshot.yaml` and `sources.yaml` are written by hand. CI's generator-reproduction gate does not cover them, so
-  review them line by line against the cited evidence; the root rule to skip
-  generated snapshot files does not apply to them.
+  `snapshot.yaml` and `sources.yaml` are written by hand. CI's
+  generator-reproduction gate does not cover them, so review them line by line
+  against the cited evidence; the root rule to skip generated snapshot files
+  does not apply to them.
 - **Empty `event_profiles` are claims.** In a command-environment supplement,
   an empty profile list asserts that the harness sets no native variables for
   that hook. It needs source evidence like any other mapping, not use as a

@@ -23,16 +23,15 @@ its behavior.
   `E2BIG`), and chunks for one workspace run serially when the tool writes
   beyond its targets.
 - **Stdout and exit codes.** The CLI never exits 2 (Antigravity gives it no
-  special meaning), because Claude Code and Codex give exit 2 event-specific meaning (it blocks
-  a Stop and continues the turn, feeds stderr to the agent after
-  `PostToolUse`, and is a plain failure on `SessionStart`); usage errors exit
-  1. In the immediate runner on Claude Code and
-  Codex, user text goes to `systemMessage` (capped), agent text to
-  `additionalContext`, a block is an exit-0 `decision: "block"` with a
-  non-blank reason, and a run failure is an exit-0 `systemMessage`, because
-  exit-1 stderr is dropped or hidden. On Antigravity a successful PostToolUse
-  or SessionStart run prints exactly `{}`, and an allowed Stop prints
-  `{"decision":"stop"}`.
+  special meaning), because Claude Code and Codex give exit 2 event-specific
+  meaning (it blocks a Stop and continues the turn, feeds stderr to the agent
+  after `PostToolUse`, and is a plain failure on `SessionStart`); usage errors
+  exit 1. In the immediate runner on Claude Code and Codex, user text goes to
+  `systemMessage` (capped), agent text to `additionalContext`, a block is an
+  exit-0 `decision: "block"` with a non-blank reason, and a run failure is an
+  exit-0 `systemMessage`, because exit-1 stderr is dropped or hidden. On
+  Antigravity a successful PostToolUse or SessionStart run prints exactly
+  `{}`, and an allowed Stop prints `{"decision":"stop"}`.
 - **Claude Stop.** An allowed Claude Stop must never carry
   `additionalContext` (it continues the turn), and every block must carry a
   reason.
@@ -82,7 +81,7 @@ its behavior.
 - A cached file digest is reused only when the file's timestamps are more
   than two seconds before the digest was computed (not before now) and its
   metadata is unchanged.
-- The Pkl default `ignoredDirectoryNames`
+- The Rust default for the Pkl `fileActivity.ignoredDirectoryNames`
   (`hookkit_pkl_config::DEFAULT_IGNORED_DIRECTORY_NAMES`) must equal
   `hookkit_file_activity::DEFAULT_IGNORED_DIRECTORY_NAMES`; a test in
   `src/lib.rs` enforces this. The snapshot walk's

@@ -55,9 +55,11 @@ gap or being recovered by reconciliation.
 - **Baseline keys.** Keys are canonicalized through the nearest existing
   ancestor so a deleted file still matches its baseline; do not replace this
   with plain `canonicalize`.
-- **Ignored directories.** `DEFAULT_IGNORED_DIRECTORY_NAMES` must equal the Pkl
-  default in `hookkit-pkl-config`; a test in `hookkit-tool-runner` checks this,
-  so a change to one must change the other.
+- **Ignored directories.** `DEFAULT_IGNORED_DIRECTORY_NAMES` must equal
+  `hookkit_pkl_config::DEFAULT_IGNORED_DIRECTORY_NAMES`, the Rust default for
+  the nullable Pkl `fileActivity.ignoredDirectoryNames` (which has no Pkl
+  default; see `crates/hookkit-pkl-config/REVIEW.md`); a test in
+  `hookkit-tool-runner` checks this, so a change to one must change the other.
 - **No Git by default.** Git-dirty reconciliation is opt-in; the shipped
   file-activity observer must never shell out to Git.
 

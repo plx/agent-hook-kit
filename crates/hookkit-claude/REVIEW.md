@@ -15,7 +15,11 @@ native crates are in `crates/REVIEW.md`; this file adds Claude Code specifics.
   `null`) of the typed inputs for `SessionStart`, `PostToolUse`, and
   `WorktreeCreate` (`src/protocol.rs`) and the model-switch events
   (`src/model_switch.rs`). A field the snapshot requires for that event must
-  be checked; relaxing one needs an entry in `TOLERATED_MISSING_FIELDS` in
+  be checked. Relaxing one is the only sanctioned exception to the root
+  `REVIEW.md` rule against treating a required field as optional and to
+  "Required means required" in `crates/REVIEW.md`; it needs an entry (today
+  `team_name` on `TeammateIdle`, which the snapshot still requires) in
+  `TOLERATED_MISSING_FIELDS` in
   `tests/snapshot_contract.rs` with a reason. A past miss: `CwdChanged`
   accepted a payload without `new_cwd`.
 - **Empty, `{}`, and text are different outputs.** `no_op()` prints `{}`
@@ -42,10 +46,13 @@ native crates are in `crates/REVIEW.md`; this file adds Claude Code specifics.
   universal top-level field (`continue`, `stopReason`, `systemMessage`,
   `terminalSequence`, `suppressOutput`) is an active `universal_builders!`
   entry or a `#[deprecated]` `discarded_builders!` entry; `continue` and
-  `terminalSequence` also have event-specific variants. Several events
-  hand-write theirs instead (`SessionStart` and `PostToolUse` in
-  `src/protocol.rs`, the model-switch events, `PreSkillShellCommand`, and the
-  `system_message_constructor!` events); `WorktreeCreate` has none. Either
+  `terminalSequence` also have event-specific variants. Some events fall
+  outside the two lists: `SessionStart` and `PostToolUse` hand-write all five
+  in `src/protocol.rs`, `PreSkillShellCommand` hand-writes
+  `with_system_message`, the `system_message_constructor!` events take
+  `systemMessage` from that macro, the model-switch events have no
+  `suppressOutput` builder at all, and `WorktreeCreate` has no universal
+  builders. Either
   way, a builder for a field the snapshot says Claude Code discards on that
   event must be `#[deprecated]`. On a refresh, move fields between the lists
   rather than adding ad-hoc `with_*` methods.

@@ -40,8 +40,9 @@ Report as Important any new dependency edge that breaks this graph:
   `## Unreleased`; breaking changes go in the per-crate BREAKING list. Report
   a missing entry once per pull request.
 - Public error and identity enums are `#[non_exhaustive]` (session-state's
-  two-arm `EntityOperationError` and `SessionIdentity` are deliberately
-  exhaustive); a new public enum
+  two-arm `EntityOperationError` is deliberately exhaustive; `SessionIdentity`
+  is also exhaustive, with no recorded rationale, so adding a variant to it is
+  a breaking change); a new public enum
   that a downstream crate might match on should be too. Wildcard `_ =>` arms
   over these enums inside the workspace are expected, not a smell.
 - `Debug` and `Display` must not leak environment variable values or raw
@@ -105,8 +106,9 @@ Rules shared by `hookkit-claude`, `hookkit-codex`, and `hookkit-antigravity`:
   `model` as `InvalidJson`. The rustdoc on `HookkitError::InvalidForHint` in
   core predates this convention; reconcile it rather than follow it.
 - **Outputs the harness would ignore are never emitted.** Empty exit-2
-  stderr (blank after trimming on Codex; allowed on Claude Code only beside a
-  JSON blocking decision) and Codex blank block reasons are
+  stderr (blank after trimming on Codex; on Claude Code allowed beside a JSON
+  blocking decision, and in `WorktreeCreate`/`WorktreeRemove` `failed`, where
+  any nonzero exit is a plain failure) and Codex blank block reasons are
   `InvalidProcessEmission`, and plain text the harness would parse as JSON is
   re-routed to structured `additionalContext` (Claude Code `PreCompact`, which
   has no such field, rejects it). Prefer rejecting where a builder already
@@ -119,9 +121,12 @@ Rules shared by `hookkit-claude`, `hookkit-codex`, and `hookkit-antigravity`:
   which under the default policy exits 1 and drops the block, so their
   rustdoc must say the check happens during emission.
 - **Command environments** fail only on state the harness itself would never
-  produce. Partial, empty, or ambient optional variables yield `None`. When
-  code changes what it accepts, the selected command-environment supplement
-  must agree.
+  produce. Partial, ambient, or empty optional variables yield `None`. The
+  deliberate exceptions are Claude Code's errors on an empty value inside a
+  complete `CLAUDE_PLUGIN_ROOT`/`CLAUDE_PLUGIN_DATA` pair and on
+  `CLAUDE_CODE_REMOTE=true` without its session ID (see
+  `crates/hookkit-claude/REVIEW.md`). When code changes what it accepts, the
+  selected command-environment supplement must agree.
 - **Adding an event** touches the event enum, `AnyInput`/decode, `events()`,
   `identification_descriptors()`, the crate's snapshot-contract test arrays,
   the conformance `verify!` list and case runners, the counts in

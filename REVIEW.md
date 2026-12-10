@@ -124,7 +124,10 @@ refresh contract snapshots, regenerate files, or edit `planning/`.
 
 - A guard (anything that can deny a tool call, prompt, or permission) must opt
   into `FailurePolicy::FailClosed`, must deny on analysis it cannot complete
-  (too large, too deep, unresolved path, unknown cwd), and must answer a
+  (too large, too deep, unresolved path, unknown cwd) unless a documented,
+  configurable posture lets gaps through (`forbidden-file-guard`'s default
+  `inspect_known` does; under it, a detected candidate turning gap-only is the
+  bypass to report, see `crates/hookkit-shell/REVIEW.md`), and must answer a
   non-match with the native pass-through or no-op, never an explicit `allow`
   that would skip the harness's permission prompt (see
   `crates/hookkit-common/REVIEW.md` for what each harness still enforces).

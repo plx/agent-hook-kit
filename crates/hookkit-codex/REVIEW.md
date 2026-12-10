@@ -20,8 +20,8 @@ deliberately does not share code with `hookkit-claude`.
   `EventSpec::emit`; the constructors themselves accept them, as their rustdoc
   says): blank block reasons and blank exit-2 stderr (`require_nonblank`,
   `blocking_stderr`). Plain-text context that starts with `{` or `[`, which
-  Codex would parse as JSON, is routed to structured context instead. A blank block under
-  `continue: false` is omitted so the context survives.
+  Codex would parse as JSON, is routed to structured context instead. A blank
+  block under `continue: false` is omitted so the context survives.
 - **A blank `PermissionRequestOutput::deny` message is still a valid
   denial**: Codex substitutes its own text. Do not apply the blank-reason
   rejection to it; that would turn a working deny into an emission error,

@@ -15,14 +15,20 @@ complete native value (ADR 0006); there is no common envelope.
   and actions no permission mode auto-approves, still apply); on Antigravity
   it emits `{"decision":"auto_approve"}`, which still honors explicit user
   rules; on Codex `PreToolUseOutput::allow` lowers to empty stdout, whereas
-  `PermissionRequestOutput::allow` (a Claude Code and Codex pair family)
-  emits a native `decision.behavior: "allow"` approval on both harnesses. `PermissionRequestOutput::no_op`,
-  not `allow`, is the neutral permission answer. Report any helper, example,
-  or starter that uses `PreToolUseOutput::allow` or
-  `PermissionRequestOutput::allow` where a pass-through was meant.
+  `PermissionRequestOutput::allow` (a Claude Code and Codex pair family) emits
+  a native `decision.behavior: "allow"` approval on both harnesses.
+  `PermissionRequestOutput::no_op`, not `allow`, is the neutral permission
+  answer. Report any helper, example, or starter that uses
+  `PreToolUseOutput::allow` or `PermissionRequestOutput::allow` where a
+  pass-through was meant.
 - **Blank reasons.** Every deny and block helper must route its reason
-  through `require_reason` on every harness arm. A blank reason is ignored by
-  Codex and turns a block into a pass.
+  through `require_reason` on every harness arm. On `PreToolUse`,
+  `SubagentStop`, and `UserPromptSubmit`, Codex ignores a blank reason, which
+  turns a block into a pass. Codex still denies a blank `PermissionRequest`
+  message and substitutes its own text; the aligned
+  `PermissionRequestOutput::deny` rejects blank reasons only for uniformity,
+  and the native Codex constructor must keep accepting them (see
+  `crates/hookkit-codex/REVIEW.md`).
 - **Lossy arms.** An accessor or conversion that drops native fields, or a
   common struct that replaces a native one.
 - **Changed native output shape** for any arm, including Claude

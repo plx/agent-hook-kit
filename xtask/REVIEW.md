@@ -44,13 +44,17 @@ loosen a check or alter frozen output?**
 
 ## Always check
 
-- `check_toolchain_versions` cross-checks copier.yml's
-  `_min_copier_version`, the `copier==` pin in the template test runner,
-  `rust-version` in `Cargo.toml`, the `dtolnay/rust-toolchain@` pins and Pkl
-  download in `.github/workflows/ci.yml`, and the `cargo +` toolchain in
-  `scripts/release-check.sh`, each against
-  `templates/hook-project/catalog/compatibility.yml`. When a pin moves, this
-  check should move with it rather than be relaxed.
+- `check_toolchain_versions` compares numeric versions after fixed prefixes
+  against `templates/hook-project/catalog/compatibility.yml`: copier.yml's
+  `_min_copier_version`, the `copier==` pin in
+  `templates/hook-project/tests/run.sh`, `rust-version` in `Cargo.toml`, and
+  every numeric `dtolnay/rust-toolchain@` pin in `.github/workflows/ci.yml`
+  (at least one is required; `@stable` is skipped). A numeric Pkl download
+  URL in `ci.yml` or a literal `cargo +` toolchain in
+  `scripts/release-check.sh` is checked only if one appears; today both read
+  the catalog, so neither is matched (see the root `REVIEW.md` "Version
+  pins"). When a pin moves, this check should move with it rather than be
+  relaxed.
 - A new aligned family needs an `implemented_alignment_markers` entry.
 - Event-scaffold contracts must be implemented command contracts with native
   input and output.
